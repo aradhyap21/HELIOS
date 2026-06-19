@@ -1,0 +1,1 @@
+# Simulator package - Galerkin-based combustion chamber physics
