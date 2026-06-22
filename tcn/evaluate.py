@@ -34,6 +34,7 @@ def evaluate(
     checkpoint_path: Path = DEFAULT_CHECKPOINT,
     n_test: int = TEST_SAMPLES,
     seed: int = 99,
+    data_source: str = "synthetic",
 ) -> dict:
     """Run evaluation and return a metrics dict.
 
@@ -47,9 +48,13 @@ def evaluate(
     model, calibrator = load_checkpoint(checkpoint_path)
 
     # ------------------------------------------------------------------
-    # 2. Generate fresh test data
+    # 2. Generate fresh test data (or load real val data)
     # ------------------------------------------------------------------
-    X_test, y_test = generate_synthetic_dataset(n_test, seed=seed)
+    if data_source == "real":
+        from tcn.real_data import get_real_dataset
+        X_test, y_test = get_real_dataset("val")
+    else:
+        X_test, y_test = generate_synthetic_dataset(n_test, seed=seed)
 
     # ------------------------------------------------------------------
     # 3. Classification metrics
@@ -118,12 +123,14 @@ def main() -> None:
     )
     parser.add_argument("--n-test", type=int, default=TEST_SAMPLES)
     parser.add_argument("--seed", type=int, default=99)
+    parser.add_argument("--data-source", type=str, choices=["synthetic", "real"], default="synthetic")
     args = parser.parse_args()
 
     evaluate(
         checkpoint_path=args.checkpoint,
         n_test=args.n_test,
         seed=args.seed,
+        data_source=args.data_source,
     )
 
 

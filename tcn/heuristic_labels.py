@@ -15,23 +15,24 @@ import numpy as np
 from pathlib import Path
 from tcn.real_data_catalog import build_data_catalog
 
-# Heuristic threshold: if RMS pressure > THRESHOLD, consider it unstable.
-# We will inspect the printed RMS values to pick a sensible threshold.
-# For now, let's compute and observe.
-RMS_THRESHOLD_PA = 22.0 
+from scipy.signal import butter, filtfilt
 
-def compute_heuristic_label(pressure_pa: np.ndarray, threshold: float = RMS_THRESHOLD_PA) -> int:
+# Heuristic threshold: auto-selected from gap analysis
+RMS_THRESHOLD_PA = 0.48 
+
+def compute_heuristic_label(pressure_pa: np.ndarray, threshold: float = RMS_THRESHOLD_PA) -> tuple[int, float]:
     """
-    Computes a heuristic binary label (0=stable, 1=unstable) based on RMS pressure.
-    
-    Assumption: Thermoacoustic instability is characterized by large-amplitude 
-    pressure oscillations. If the overall root-mean-square (RMS) pressure 
-    exceeds the threshold, we label the entire file as unstable.
+    Computes a heuristic binary label (0=stable, 1=unstable) based on narrowband RMS pressure.
     """
-    # Calculate RMS (root mean square) of the pressure signal
-    # Subtract mean to remove any DC offset before calculating RMS
     p_centered = pressure_pa - np.mean(pressure_pa)
-    rms_pressure = np.sqrt(np.mean(p_centered**2))
+    
+    # Narrowband filter (3-5 kHz)
+    fs = 40000
+    nyq = fs / 2.0
+    b, a = butter(4, [3000 / nyq, 5000 / nyq], btype="band")
+    filtered = filtfilt(b, a, p_centered)
+    
+    rms_pressure = np.sqrt(np.mean(filtered**2))
     
     return 1 if rms_pressure > threshold else 0, rms_pressure
 

@@ -21,8 +21,11 @@ from tcn.real_data_catalog import build_data_catalog
 from tcn.heuristic_labels import compute_heuristic_label, RMS_THRESHOLD_PA
 
 # Explicit file-level train/val split
-# We hold out one file (e.g., 70% H2) for validation.
-VAL_FILENAME = "Lc_230-Ub_22.5-phi_0.5-XH2_70.npy"
+# We hold out one stable and one unstable file from phi=0.5 for validation.
+VAL_FILENAMES = {
+    "Lc_230-Ub_22.5-phi_0.5-XH2_65.npy",
+    "Lc_230-Ub_22.5-phi_0.5-XH2_70.npy",
+}
 
 # STFT configuration (matching /signal expectations)
 FS = 40000  # Implied sample rate from our exploration
@@ -88,7 +91,7 @@ def get_real_dataset(split: str) -> tuple[np.ndarray, np.ndarray]:
     y_all = []
     
     for item in catalog:
-        is_val = item['filename'] == VAL_FILENAME
+        is_val = item['filename'] in VAL_FILENAMES
         
         if (split == "train" and is_val) or (split == "val" and not is_val):
             continue
@@ -118,12 +121,12 @@ def print_split_table():
         pressure_pa = arr['p (pa)']
         label, rms = compute_heuristic_label(pressure_pa, threshold=RMS_THRESHOLD_PA)
         
-        split = "VAL" if item['filename'] == VAL_FILENAME else "TRAIN"
+        split = "VAL" if item['filename'] in VAL_FILENAMES else "TRAIN"
         
         print(f"{split:<7} | {item['filename']:<35} | {item['h2_percent']:<6} | {rms:<10.2f} | {label}")
     print("-" * 85)
-    print("NOTE: With only 5 files and a single file held out as the entire validation set,")
-    print("any metrics will be highly noisy. Do not over-read a result from such a small holdout.\n")
+    print("NOTE: Using 10 files with 2 held out for validation.")
+    print("Metrics will be less noisy than before but still based on a small sample.\n")
 
 if __name__ == "__main__":
     print_split_table()

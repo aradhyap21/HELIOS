@@ -41,6 +41,7 @@ def train(
     lr: float = DEFAULT_LR,
     checkpoint_dir: Path = DEFAULT_CHECKPOINT_DIR,
     seed: int = 42,
+    data_source: str = "synthetic",
 ) -> Path:
     """Run the full training + calibration pipeline.
 
@@ -70,9 +71,15 @@ def train(
     # ------------------------------------------------------------------
     # 1. Data
     # ------------------------------------------------------------------
-    print("Generating synthetic data ...")
-    X_train, y_train = generate_synthetic_dataset(TRAIN_SAMPLES, seed=seed)
-    X_val, y_val = generate_synthetic_dataset(VAL_SAMPLES, seed=seed + 1)
+    print(f"Generating data ({data_source}) ...")
+    if data_source == "real":
+        from tcn.real_data import get_real_dataset
+        X_train, y_train = get_real_dataset("train")
+        X_val, y_val = get_real_dataset("val")
+    else:
+        X_train, y_train = generate_synthetic_dataset(TRAIN_SAMPLES, seed=seed)
+        X_val, y_val = generate_synthetic_dataset(VAL_SAMPLES, seed=seed + 1)
+        
     train_loader = create_dataloader(X_train, y_train, batch_size=batch_size)
     val_loader = create_dataloader(X_val, y_val, batch_size=batch_size, shuffle=False)
 
@@ -150,6 +157,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     parser.add_argument("--lr", type=float, default=DEFAULT_LR)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--data-source", type=str, choices=["synthetic", "real"], default="synthetic")
     parser.add_argument(
         "--checkpoint-dir",
         type=Path,
@@ -163,6 +171,7 @@ def main() -> None:
         lr=args.lr,
         checkpoint_dir=args.checkpoint_dir,
         seed=args.seed,
+        data_source=args.data_source,
     )
 
 
