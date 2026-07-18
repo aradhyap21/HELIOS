@@ -12,8 +12,6 @@ settings finish in well under a minute on CPU.
 from __future__ import annotations
 
 import argparse
-import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +21,7 @@ import torch.nn as nn
 from tcn.calibration import CalibratedPredictor
 from tcn.checkpoint import save_checkpoint
 from tcn.dataset import create_dataloader
-from tcn.model import PlaceholderTCN
+from tcn.model import TCN
 from tcn.synthetic_data import generate_synthetic_dataset
 
 # Default paths / hyper-parameters
@@ -31,17 +29,40 @@ DEFAULT_CHECKPOINT_DIR = Path(__file__).resolve().parent / "checkpoints"
 DEFAULT_EPOCHS = 5
 DEFAULT_BATCH_SIZE = 32
 DEFAULT_LR = 1e-3
+DEFAULT_PATIENCE = 10
 TRAIN_SAMPLES = 1000
 VAL_SAMPLES = 200
+
+
+def compute_metrics(probs: np.ndarray, labels: np.ndarray, threshold: float = 0.5) -> dict:
+    """Compute precision, recall, F1, accuracy for a set of predictions."""
+    preds = (probs >= threshold).astype(int)
+    tp = int(np.sum((preds == 1) & (labels == 1)))
+    fp = int(np.sum((preds == 1) & (labels == 0)))
+    fn = int(np.sum((preds == 0) & (labels == 1)))
+    tn = int(np.sum((preds == 0) & (labels == 0)))
+
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall) > 0
+        else 0.0
+    )
+    accuracy = (tp + tn) / (tp + tn + fp + fn) if (tp + tn + fp + fn) > 0 else 0.0
+
+    return {"precision": precision, "recall": recall, "f1": f1, "accuracy": accuracy}
 
 
 def train(
     epochs: int = DEFAULT_EPOCHS,
     batch_size: int = DEFAULT_BATCH_SIZE,
     lr: float = DEFAULT_LR,
+    patience: int = DEFAULT_PATIENCE,
     checkpoint_dir: Path = DEFAULT_CHECKPOINT_DIR,
     seed: int = 42,
     data_source: str = "synthetic",
+    calibration_mode: str = "platt",
 ) -> Path:
     """Run the full training + calibration pipeline.
 
@@ -86,14 +107,20 @@ def train(
     # ------------------------------------------------------------------
     # 2. Model + optimiser
     # ------------------------------------------------------------------
-    model = PlaceholderTCN()
+    model = TCN()
     optimiser = torch.optim.Adam(model.parameters(), lr=lr)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimiser, mode="min", factor=0.5, patience=max(1, patience // 2)
+    )
     loss_fn = nn.BCEWithLogitsLoss()
 
     # ------------------------------------------------------------------
-    # 3. Training loop
+    # 3. Training loop with early stopping
     # ------------------------------------------------------------------
-    print(f"Training for {epochs} epoch(s) ...")
+    print(f"Training for up to {epochs} epoch(s) (patience={patience}) ...")
+    best_val_loss = float("inf")
+    epochs_no_improve = 0
+
     for epoch in range(1, epochs + 1):
         model.train()
         epoch_loss = 0.0
@@ -108,15 +135,38 @@ def train(
             n_batches += 1
 
         avg_loss = epoch_loss / max(n_batches, 1)
-        print(f"  Epoch {epoch}/{epochs}  loss={avg_loss:.4f}")
+
+        # Validation loss for early stopping
+        model.eval()
+        val_loss = 0.0
+        val_batches = 0
+        with torch.no_grad():
+            for X_batch, y_batch in val_loader:
+                logits = model(X_batch).squeeze(-1)
+                val_loss += loss_fn(logits, y_batch).item()
+                val_batches += 1
+        avg_val_loss = val_loss / max(val_batches, 1)
+        scheduler.step(avg_val_loss)
+
+        print(f"  Epoch {epoch}/{epochs}  train_loss={avg_loss:.4f}  val_loss={avg_val_loss:.4f}")
 
         if wandb_run is not None:
-            wandb_run.log({"epoch": epoch, "train_loss": avg_loss})
+            wandb_run.log({"epoch": epoch, "train_loss": avg_loss, "val_loss": avg_val_loss})
+
+        # Early stopping check
+        if avg_val_loss < best_val_loss - 1e-4:
+            best_val_loss = avg_val_loss
+            epochs_no_improve = 0
+        else:
+            epochs_no_improve += 1
+            if epochs_no_improve >= patience:
+                print(f"  Early stopping at epoch {epoch} (no val improvement for {patience} epochs)")
+                break
 
     # ------------------------------------------------------------------
     # 4. Calibration on validation set
     # ------------------------------------------------------------------
-    print("Fitting calibration on validation set ...")
+    print(f"Fitting calibration ({calibration_mode}) on validation set ...")
     model.eval()
     all_logits: list[np.ndarray] = []
     all_labels: list[np.ndarray] = []
@@ -129,16 +179,41 @@ def train(
     val_logits = np.concatenate(all_logits)
     val_labels = np.concatenate(all_labels)
 
-    calibrator = CalibratedPredictor(model)
+    calibrator = CalibratedPredictor(model, mode=calibration_mode)
     calibrator.fit_calibration(val_logits, val_labels)
-    print(f"  Platt scale={calibrator.scale:.4f}  bias={calibrator.bias:.4f}")
+
+    # Compute validation metrics with calibrated probabilities
+    val_probs = calibrator.predict(val_logits.reshape(-1, 1, 1).repeat(1, 20, 1).astype(np.float32))
+    # Note: val_logits are 1D; re-run predict on full validation features instead
+    all_features: list[np.ndarray] = []
+    with torch.no_grad():
+        for X_batch, _ in val_loader:
+            all_features.append(X_batch.numpy())
+    val_features = np.concatenate(all_features)
+    val_probs = calibrator.predict(val_features)
+    metrics = compute_metrics(val_probs, val_labels)
+    print(
+        f"  Val metrics: precision={metrics['precision']:.3f}  "
+        f"recall={metrics['recall']:.3f}  f1={metrics['f1']:.3f}  "
+        f"acc={metrics['accuracy']:.3f}"
+    )
 
     # ------------------------------------------------------------------
     # 5. Save checkpoint
     # ------------------------------------------------------------------
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path = checkpoint_dir / "tcn_placeholder.pt"
-    save_checkpoint(model, calibrator, ckpt_path)
+    save_checkpoint(
+        model,
+        calibrator,
+        ckpt_path,
+        metadata={
+            "epochs_trained": epoch,
+            "best_val_loss": best_val_loss,
+            "metrics": metrics,
+            "calibration_mode": calibration_mode,
+        },
+    )
     print(f"Checkpoint saved -> {ckpt_path}")
 
     if wandb_run is not None:
