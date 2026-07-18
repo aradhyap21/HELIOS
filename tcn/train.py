@@ -183,8 +183,6 @@ def train(
     calibrator.fit_calibration(val_logits, val_labels)
 
     # Compute validation metrics with calibrated probabilities
-    val_probs = calibrator.predict(val_logits.reshape(-1, 1, 1).repeat(1, 20, 1).astype(np.float32))
-    # Note: val_logits are 1D; re-run predict on full validation features instead
     all_features: list[np.ndarray] = []
     with torch.no_grad():
         for X_batch, _ in val_loader:
@@ -233,6 +231,8 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=DEFAULT_LR)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-source", type=str, choices=["synthetic", "real"], default="synthetic")
+    parser.add_argument("--patience", type=int, default=DEFAULT_PATIENCE)
+    parser.add_argument("--calibration-mode", type=str, choices=["platt", "isotonic", "beta"], default="platt")
     parser.add_argument(
         "--checkpoint-dir",
         type=Path,
