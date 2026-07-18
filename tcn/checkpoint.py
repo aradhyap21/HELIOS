@@ -9,36 +9,55 @@ as a matched pair.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import torch
 
 from tcn.calibration import CalibratedPredictor
-from tcn.model import PlaceholderTCN
+from tcn.model import TCN
 
 
 def save_checkpoint(
-    model: PlaceholderTCN,
+    model: TCN,
     calibrator: CalibratedPredictor,
     path: str | Path,
+    metadata: dict[str, Any] | None = None,
 ) -> None:
     """Persist model weights + calibration params to *path*."""
     payload = {
         "model_state_dict": model.state_dict(),
         "calibration_params": calibrator.get_calibration_params(),
+        "config": {
+            "input_channels": model.network[0].conv1.in_channels,
+            "num_channels": [b.conv2.out_channels for b in model.network],
+            "kernel_size": model.network[0].conv1.kernel_size[0],
+            "dropout": model.network[0].dropout.p,
+            "receptive_field": model.receptive_field,
+        },
     }
+    if metadata:
+        payload["metadata"] = metadata
     torch.save(payload, path)
 
 
-def load_checkpoint(path: str | Path) -> tuple[PlaceholderTCN, CalibratedPredictor]:
+def load_checkpoint(path: str | Path) -> tuple[TCN, CalibratedPredictor]:
     """Restore a (model, calibrator) pair from a checkpoint file.
 
     Returns
     -------
-    model : PlaceholderTCN  (weights loaded, in eval mode)
+    model : TCN  (weights loaded, in eval mode)
     calibrator : CalibratedPredictor (calibration params restored)
     """
     payload = torch.load(path, weights_only=False)
-    model = PlaceholderTCN()
+
+    # Reconstruct model from saved config
+    config = payload.get("config", {})
+    model = TCN(
+        input_channels=config.get("input_channels", 16),
+        num_channels=config.get("num_channels", [32, 32, 32, 32, 32]),
+        kernel_size=config.get("kernel_size", 3),
+        dropout=config.get("dropout", 0.2),
+    )
     model.load_state_dict(payload["model_state_dict"])
     model.eval()
 
