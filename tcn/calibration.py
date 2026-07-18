@@ -42,6 +42,9 @@ class CalibratedPredictor:
 
         # Isotonic regression model
         self.isotonic: IsotonicRegression | None = None
+        # Fitted isotonic X/Y (persisted for checkpoint round-trip)
+        self.iso_X: np.ndarray | None = None
+        self.iso_Y: np.ndarray | None = None
 
         # Beta transformation parameters
         self.beta_a: float = 1.0
@@ -98,6 +101,9 @@ class CalibratedPredictor:
             y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip"
         )
         self.isotonic.fit(x, y)
+        # Persist for checkpoint round-trip
+        self.iso_X = x.copy()
+        self.iso_Y = y.copy()
 
     def _fit_beta(self, logits: np.ndarray, labels: np.ndarray) -> None:
         # Map logits to [0, 1] via sigmoid, then fit Beta via method-of-moments.
@@ -159,11 +165,8 @@ class CalibratedPredictor:
         if self.mode == "platt":
             return {"mode": self.mode, "scale": self.scale, "bias": self.bias}
         elif self.mode == "isotonic":
-            # Isotonic is reconstructed by sklearn at fit time; persist the
-            # fitted X/Y so load_checkpoint can rebuild it.
-            raise NotImplementedError(
-                "Isotonic calibration is not yet serialisable; use 'platt' for deployment."
-            )
+            assert self.iso_X is not None and self.iso_Y is not None
+            return {"mode": self.mode, "iso_X": self.iso_X, "iso_Y": self.iso_Y}
         else:
             return {"mode": self.mode, "beta_a": self.beta_a, "beta_b": self.beta_b}
 
@@ -175,7 +178,10 @@ class CalibratedPredictor:
         elif self.mode == "beta":
             self.beta_a = params["beta_a"]
             self.beta_b = params["beta_b"]
-        else:
-            raise NotImplementedError(
-                "Isotonic calibration is not yet serialisable; use 'platt' for deployment."
+        else:  # isotonic — rebuild the sklearn model from persisted X/Y
+            self.iso_X = np.asarray(params["iso_X"])
+            self.iso_Y = np.asarray(params["iso_Y"])
+            self.isotonic = IsotonicRegression(
+                y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip"
             )
+            self.isotonic.fit(self.iso_X, self.iso_Y)
