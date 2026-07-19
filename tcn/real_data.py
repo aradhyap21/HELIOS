@@ -2,23 +2,20 @@
 Step 4 — Real data loader matching the synthetic interface.
 
 Extracts STFT features from raw pressure data and produces overlapping
-windows of SEQUENCE_LENGTH. 
-
-NOTE: This duplicates feature-extraction logic that properly belongs 
-in the /signal component. This STFT logic should be consolidated with 
-Person 3's real implementation once it exists, rather than maintaining 
-two STFT implementations long-term.
+windows of SEQUENCE_LENGTH.  Feature extraction is delegated to the /signal
+component (stft.stft_pipeline.extract_features) so there is a single source
+of truth for the frequency-band layout that both components share.
 """
 
 from __future__ import annotations
 
 import numpy as np
 from pathlib import Path
-from scipy.signal import stft
 
 from tcn.config import SEQUENCE_LENGTH, N_FREQ_BANDS
 from tcn.real_data_catalog import build_data_catalog
 from tcn.heuristic_labels import compute_heuristic_label, RMS_THRESHOLD_PA
+from stft.stft_pipeline import extract_features
 
 # Explicit file-level train/val split
 # We hold out one stable and one unstable file from phi=0.5 for validation.
@@ -27,10 +24,9 @@ VAL_FILENAMES = {
     "Lc_230-Ub_22.5-phi_0.5-XH2_70.npy",
 }
 
-# STFT configuration (matching /signal expectations)
-FS = 40000  # Implied sample rate from our exploration
-WINDOW_SIZE = 2048
-HOP_SIZE = WINDOW_SIZE // 2
+# STFT configuration (delegated to /signal; must satisfy its contract).
+FS = 40000  # Real data sample rate (verified from t (s) array, Nyquist 20 kHz)
+WINDOW_SIZE = 2047  # Odd window size required by /signal's STFT contract
 
 def process_file_to_windows(filepath: Path) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -43,19 +39,10 @@ def process_file_to_windows(filepath: Path) -> tuple[np.ndarray, np.ndarray]:
     # 1. Compute heuristic label for the entire file
     file_label, _ = compute_heuristic_label(pressure_pa, threshold=RMS_THRESHOLD_PA)
     
-    # 2. Extract STFT features (duplicating /signal logic temporarily)
-    # We want N_FREQ_BANDS. stft gives us len(f) = nperseg//2 + 1 bands.
-    # To strictly match N_FREQ_BANDS, we take the lowest N_FREQ_BANDS bands,
-    # or sum into bins. For simplicity, we just slice the first N_FREQ_BANDS 
-    # (ignoring DC component).
-    f, t, Zxx = stft(pressure_pa, fs=FS, nperseg=WINDOW_SIZE, noverlap=HOP_SIZE)
-    magnitude = np.abs(Zxx)
-    magnitude_db = 20 * np.log10(magnitude + 1e-12)
-    
-    # Transpose to shape (time_steps, freqs)
-    features = magnitude_db.T 
-    # Slice to strictly match N_FREQ_BANDS (e.g., from index 1 to N_FREQ_BANDS+1)
-    features = features[:, 1:N_FREQ_BANDS+1].astype(np.float32)
+    # 2. Extract STFT features via the /signal component (single source of truth).
+    #    Returns features shaped (n_windows, N_FREQ_BANDS) in dB covering 3-20 kHz.
+    feats = extract_features(pressure_pa.astype(np.float32), sample_rate=FS, window_size=WINDOW_SIZE)
+    features = feats["features"]  # (n_windows, N_FREQ_BANDS), float32, dB
     
     # 3. Slide SEQUENCE_LENGTH window
     n_time_steps = features.shape[0]

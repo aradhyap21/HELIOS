@@ -16,8 +16,8 @@ truth.
 SEQUENCE_LENGTH: int = 20
 """Number of consecutive feature windows the TCN looks back on."""
 
-N_FREQ_BANDS: int = 16
-"""Number of frequency-band features per window (matches /signal's STFT output)."""
+N_FREQ_BANDS: int = 17
+"""Number of frequency-band features per window (matches /signal's 3-20 kHz STFT output)."""
 
 PREDICTION_HORIZON_MS: int = 100
 """How far ahead (in ms) the model predicts instability."""

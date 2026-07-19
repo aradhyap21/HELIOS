@@ -32,9 +32,9 @@ def _validate(pressure: np.ndarray, sample_rate: int, window_size: int) -> np.nd
         pressure = pressure.astype(np.float32)
     if pressure.ndim != 1:
         raise ValueError(f"pressure must be 1-D, got shape {pressure.shape}")
-    if sample_rate < 60_000:
+    if sample_rate < 40_000:
         raise ValueError(
-            f"sample_rate must be >= 60000 Hz for Nyquist compliance, got {sample_rate}"
+            f"sample_rate must be >= 40000 Hz for Nyquist compliance with 3-20 kHz signals, got {sample_rate}"
         )
     if window_size < 256 or window_size % 2 == 0:
         raise ValueError(
@@ -86,8 +86,8 @@ def extract_features(
     ----------
     pressure_array : float32 ndarray, shape (n_samples,)
         Pressure in bar.
-    sample_rate : int, >= 60000
-        Samples per second (Nyquist for 3-30 kHz signals).
+    sample_rate : int, >= 40000
+        Samples per second (Nyquist for 3-20 kHz signals).
     window_size : int, odd, >= 256
         Samples per STFT window.
     metadata : optional

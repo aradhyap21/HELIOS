@@ -44,8 +44,8 @@ class TestExtractFeatures:
 
     def test_validation_raises_on_bad_sample_rate(self):
         pressure = np.ones(1000, dtype=np.float32)
-        with pytest.raises(ValueError, match="sample_rate must be >= 60000"):
-            extract_features(pressure, sample_rate=50_000, window_size=WIN_LEN)
+        with pytest.raises(ValueError, match="sample_rate must be >= 40000"):
+            extract_features(pressure, sample_rate=30_000, window_size=WIN_LEN)
 
     def test_validation_raises_on_even_window(self):
         pressure = np.ones(1000, dtype=np.float32)
