@@ -91,13 +91,13 @@
 <section class="end" id="run" data-scene="horizon">
  <h2>Train your own copy</h2>
  <p>These commands run the tests, run the closed loop and train a new network on simulated engines. The Stanford recordings are a separate 12 GB download.</p>
- <div class="tool"><pre id="cmd" tabindex="0">git clone -b claude/blissful-pascal-cpxtji https://github.com/aradhyap21/HELIOS
+ <div class="tool"><pre id="cmd" tabindex="0">git clone https://github.com/aradhyap21/HELIOS
 cd HELIOS
 pip install -r requirements.txt pytest
 python -m pytest
 python -m integration.run
 python -m tcn.train --data-source sim</pre>
- <div class="acts"><button class="ts-button" id="copy" type="button">Copy the commands</button><a class="quiet" href="https://github.com/aradhyap21/HELIOS/tree/claude/blissful-pascal-cpxtji">Read the code on GitHub</a></div></div>
+ <div class="acts"><button class="ts-button" id="copy" type="button">Copy the commands</button><a class="quiet" href="https://github.com/aradhyap21/HELIOS">Read the code on GitHub</a></div></div>
  <div class="view" aria-hidden="true"></div>
  <footer><p>HELIOS is an open project. The network is by Aradhya.</p><p>Recordings: Akoush, Vignat, Finley, Chung and Ihme, <a href="https://doi.org/10.25740/fs912pm2448">Stanford Digital Repository</a>, CC BY-NC-SA 4.0, reduced for display.</p></footer>
 </section>
