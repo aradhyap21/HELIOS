@@ -49,7 +49,7 @@ This component implements a Temporal Convolutional Network (TCN) to predict inst
 4. Probabilistic interpretation of network outputs
 
 ## Status
-Status: real TCN architecture (Bai et al. 2018 dilated causal convolutions + gated activations) implemented and validated with synthetic data. Calibration supports Platt/Isotonic/Beta. Training has early stopping + LR scheduling + precision/recall/F1 reporting. Ready to swap in real /signal data via `--data-source real`.
+Status: working. Trained to look 100 ms ahead on simulated (`sim_data.py`) and Stanford (`real_data.py`) data; results in `models/README.md`. `lookahead.py` compares the TCN with simpler baselines.
 
 ## Owner
 Owner: [Aradhya]

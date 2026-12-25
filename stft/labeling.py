@@ -2,8 +2,7 @@
 Per-window instability labeling for the /stft component.
 
 ``label_windows`` turns a raw pressure time-series into a per-STFT-window
-binary label (0=stable, 1=unstable) using a narrowband RMS-energy heuristic,
-consistent with the one in ``tcn/heuristic_labels``.  The STFT framing matches
+binary label (0=stable, 1=unstable) using a narrowband RMS-energy heuristic.  The STFT framing matches
 ``stft.stft_pipeline.extract_features`` exactly, so the returned labels align
 1:1 with that function's ``features`` array.
 """
@@ -17,7 +16,9 @@ from stft.config import SAMPLE_RATE, WIN_LEN, WINDOW_FUNCTION
 
 __all__ = ["label_windows", "DEFAULT_RMS_THRESHOLD_PA"]
 
-# Mirrors tcn/heuristic_labels.RMS_THRESHOLD_PA.
+# Suits signals whose instability lies in 3-5 kHz, such as the simulator's.
+# It is wrong for the Stanford recordings, whose instability is near 500 Hz:
+# use tcn/heuristic_labels.py for those.
 DEFAULT_RMS_THRESHOLD_PA = 0.48
 
 
@@ -67,7 +68,7 @@ def label_windows(
 
     pressure = _validate(pressure_array, sample_rate, window_size)
 
-    # Narrowband filter 3-5 kHz (mirrors tcn/heuristic_labels).
+    # Narrowband filter, 3-5 kHz.
     p_centered = pressure - np.mean(pressure)
     nyq = sample_rate / 2.0
     b, a = butter(4, [3000 / nyq, 5000 / nyq], btype="band")

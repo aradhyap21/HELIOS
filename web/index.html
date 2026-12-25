@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HELIOS in orbit</title>
+<meta name="claude:search" content="One-page site for HELIOS, a neural network that aims to warn of combustion instability from chamber pressure. A 3D star trembles with measured recordings, visitors move a threshold and run a network in the browser, and a link opens a separate 3D rocket engine simulator. Dark space theme, wide lettering.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="HELIOS listens to pressure inside a combustion chamber and aims to warn 100 milliseconds before the flame shakes its engine.">
+<meta name="theme-color" content="#050608">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050608'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23ff5a45'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<script>{const c=document.documentElement.classList;c.add("loading","waiting")}</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="marks" aria-hidden="true"></div>
+
+<main id="main">
+<section class="hero" id="top" data-scene="star">
+ <nav aria-label="Page"><a class="home" rel="home" href="#top">HELIOS</a><a href="simulator.html">Simulator</a><a href="#recordings">Recordings</a><a href="#network">The network</a><a href="#built">What is built</a></nav>
+ <div class="view" role="img" aria-label="A star whose surface trembles. It is blue for calm recordings and turns red as they become unstable."></div>
+ <h1>Hear a flame turn unstable</h1>
+ <p class="context">HELIOS is a neural network that listens to pressure inside a combustion chamber. It aims to warn 100 milliseconds before the flame shakes its engine.</p>
+ <div class="action"><a class="ts-button" href="simulator.html">Run the engine</a></div>
+ <fieldset class="strip"><legend>Raise the hydrogen in the fuel</legend>
+  <div class="cells" id="cells"></div>
+  <p class="read"><b id="pa">74 Pa</b> <span id="state" role="status"></span><button type="button" class="quiet" id="pause" aria-pressed="false">Pause motion</button></p>
+ </fieldset>
+</section>
+
+<section class="why" data-scene="close">
+ <div class="view" aria-hidden="true"></div>
+ <h2>Sound and flame feed each other</h2>
+ <p>When heat and pressure waves fall into step, each cycle pushes the next one. The swings grow until they can damage the hardware around them. This is combustion instability.</p>
+ <p class="note">The star stands in for the flame. Its tremble and colour follow the recording you picked above. Star and traces use a compressed scale, so quiet recordings still show their differences.</p>
+</section>
+
+<section class="ten" id="recordings" data-scene="constellation">
+ <h2>Eighty times the swing</h2>
+ <p>Each light is one Stanford recording of a real burner, placed by its hydrogen share and pressure swing. Between 70% and 73% hydrogen the flame locks into a tone near 480 Hz, and the swing jumps from 74 to 882 pascals.</p>
+ <div class="view" role="img" aria-label="Ten recordings as points of light. The swing stays below 75 pascals up to 70 percent hydrogen, then climbs from 312 at 72 percent to 1,707 at 80 percent."></div>
+ <details><summary>Read all ten as a table</summary><div class="scroll"><table id="table"></table></div>
+ <p class="note">Ten of the 206 recordings: combustor length 305 mm, equivalence ratio 0.5. The tone is measured between 300 and 1000 Hz.</p></details>
+</section>
+
+<section class="cut" data-scene="line">
+ <h2>Where does unstable begin?</h2>
+ <p>The recordings came without labels. HELIOS measures how loud the flame’s own tone is and calls anything above 140 decibels unstable. Move the line and the labels change with it.</p>
+ <div class="view" aria-hidden="true"></div>
+ <div class="tool"><input type="range" id="thr" min="115" max="165" value="140" aria-label="Limit between stable and unstable, in decibels">
+  <div class="tally"><p><b id="nlow">5</b> stable</p><p class="mid"><output for="thr" id="thro">140 dB</output><span id="cutnote" role="status"></span></p><p><b id="nhigh">5</b> unstable</p></div></div>
+</section>
+
+<section class="hears" data-scene="ring">
+ <div class="view" role="img" aria-label="1.25 seconds of measured pressure wrapped around the star as a ring. The bright arc is the part the network reads at once."></div>
+ <h2>What it hears at once</h2>
+ <p>This ring is 1.25 seconds of measured pressure at 50% hydrogen. The bright arc is what the network reads at once: 20 short windows, each turned into 17 numbers, one per frequency band.</p>
+ <div class="tool"><div class="picks" role="radiogroup" aria-label="Window length"><label><input type="radio" name="win" value="257"><span>Short windows</span></label><label><input type="radio" name="win" value="2047" checked><span>Long windows</span></label></div>
+ <p class="fact"><b id="span">538 ms</b> <span id="heard" role="status"></span></p></div>
+</section>
+
+<section class="net asleep" id="network" data-scene="ridges">
+ <h2>Loud is fine. Rising is trouble.</h2>
+ <p>This is a practice network, running on your device. Each ridge is one frequency band, with time running left to right. Pick a pattern, then switch single bands on and see how many it takes.</p>
+ <div class="view" role="img" aria-label="Seventeen ridges, one per frequency band. Rising bands are drawn in red."></div>
+ <div class="tool">
+  <p class="score"><b id="score" role="status">0%</b> <span id="why"></span></p>
+  <div class="picks" role="radiogroup" aria-label="Pattern" id="pats"></div>
+  <fieldset class="bands"><legend>Make a band rise (kHz)</legend><div id="bands"></div></fieldset>
+  <p class="note">This one learned from made-up patterns. Trained on 123 Stanford recordings and tested on 41 others, the same design warned of 74% of coming instabilities, and a simpler model warned of 80%, both with 3.8% false alarms.</p>
+ </div>
+</section>
+
+<section class="deep" data-scene="tunnel">
+ <div class="view" role="img" aria-label="Twenty hoops in a tunnel, one per time window. Lit hoops are the ones the chosen depth can reach."></div>
+ <h2>Three layers already see the whole past</h2>
+ <p>Each layer looks twice as far back as the one before, and never forward. The input is 20 windows long, so the last two layers add depth but no extra history.</p>
+ <div class="tool"><div class="picks" role="radiogroup" aria-label="Number of layers" id="layers"></div>
+ <p class="fact"><b id="reach">20 of 20</b> <span id="reachnote" role="status"></span></p></div>
+</section>
+
+<section class="loop" id="built" data-scene="orbit">
+ <h2>All five parts now run</h2>
+ <p>HELIOS is a closed loop: a simulated engine makes pressure, the network scores it, and a controller steadies the engine. It has only been tested in simulation.</p>
+ <div class="view" aria-hidden="true"></div>
+ <div class="tool"><div class="picks" role="radiogroup" aria-label="Part of the loop" id="mods"></div><div class="panel" id="panel" role="status"></div></div>
+</section>
+
+<section class="end" id="run" data-scene="horizon">
+ <h2>Train your own copy</h2>
+ <p>These commands run the tests, run the closed loop and train a new network on simulated engines. The Stanford recordings are a separate 12 GB download.</p>
+ <div class="tool"><pre id="cmd" tabindex="0">git clone https://github.com/aradhyap21/HELIOS
+cd HELIOS
+pip install -r requirements.txt pytest
+python -m pytest
+python -m integration.run
+python -m tcn.train --data-source sim</pre>
+ <div class="acts"><button class="ts-button" id="copy" type="button">Copy the commands</button><a class="quiet" href="https://github.com/aradhyap21/HELIOS">Read the code on GitHub</a></div></div>
+ <div class="view" aria-hidden="true"></div>
+ <footer><p>HELIOS is an open project. The network is by Aradhya.</p><p>Recordings: Akoush, Vignat, Finley, Chung and Ihme, <a href="https://doi.org/10.25740/fs912pm2448">Stanford Digital Repository</a>, CC BY-NC-SA 4.0, reduced for display.</p></footer>
+</section>
+</main>
+<script>
+/* start the page's code, retrying if the connection drops */
+(function go(n){const s=document.createElement('script');s.type='module';s.src='app.js'+(n?'?r='+n:'');s.onerror=()=>{s.remove();n<4?setTimeout(go,800*2**n,n+1):document.documentElement.classList.remove('loading','waiting')};document.body.append(s)})(0)
+</script>
+</body></html>

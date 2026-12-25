@@ -127,12 +127,23 @@ class TCN(nn.Module):
 
         self.network = nn.Sequential(*layers)
 
+        # Per-band standardisation, fitted on the training set and saved with
+        # the weights so that inference can never use different scaling.
+        self.register_buffer("feature_mean", torch.zeros(input_channels))
+        self.register_buffer("feature_std", torch.ones(input_channels))
+
         # Global average pooling over time, then project to logit
         self.global_pool = nn.AdaptiveAvgPool1d(1)
         self.fc = nn.Linear(num_channels[-1], 1)
 
         # Receptive field calculation (for documentation)
         self.receptive_field = 1 + 2 * (kernel_size - 1) * (2**num_levels - 1)
+
+    def fit_scaler(self, X) -> None:
+        """Set the standardisation from training features (n, T, F)."""
+        flat = torch.as_tensor(X, dtype=torch.float32).reshape(-1, self.feature_mean.numel())
+        self.feature_mean.copy_(flat.mean(dim=0))
+        self.feature_std.copy_(flat.std(dim=0).clamp_min(1e-6))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -145,6 +156,7 @@ class TCN(nn.Module):
         Tensor, shape (batch, 1) — raw logit
         """
         # (B, T, F) -> (B, F, T) for Conv1d
+        x = (x - self.feature_mean) / self.feature_std
         x = x.permute(0, 2, 1)
         x = self.network(x)  # (B, C_out, T)
         x = self.global_pool(x).squeeze(-1)  # (B, C_out)

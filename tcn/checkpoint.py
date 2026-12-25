@@ -58,7 +58,11 @@ def load_checkpoint(path: str | Path) -> tuple[TCN, CalibratedPredictor]:
         kernel_size=config.get("kernel_size", 3),
         dropout=config.get("dropout", 0.2),
     )
-    model.load_state_dict(payload["model_state_dict"])
+    # Checkpoints saved before the scaler existed keep its identity default.
+    result = model.load_state_dict(payload["model_state_dict"], strict=False)
+    missing = set(result.missing_keys) - {"feature_mean", "feature_std"}
+    if missing or result.unexpected_keys:
+        raise RuntimeError(f"Bad checkpoint: missing {missing}, unexpected {result.unexpected_keys}")
     model.eval()
 
     calibrator = CalibratedPredictor(model)

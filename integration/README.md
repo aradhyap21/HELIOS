@@ -48,7 +48,10 @@ This component integrates all four modules into one closed-loop system: simulato
 5. End-to-end testing methodology
 
 ## Status
-Status: not started
+Status: working. `loop.py` (closed loop), `run.py` (`run_closed_loop`, NPZ logs, latency report).
+
+- Chamber pressure is MPa in the simulator contract and bar in the rl contract; `loop.py` converts.
+- `python -m integration.run --log data/logs/run.npz` compares the controller with no control.
 
 ## Owner
 Owner: [LEAD_NAME]

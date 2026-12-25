@@ -35,7 +35,7 @@ This component transforms raw pressure time-series from the simulator into frequ
 5. Class imbalance handling: PyTorch WeightedRandomSampler or imbalanced-learn
 
 ## Status
-Status: not started
+Status: working. `streaming.py` gives live buffers the same features as recordings. The Stanford recordings use 100 Hz bands from 100 to 1800 Hz (`REAL_FREQ_EDGES`), because their instability is near 500 Hz.
 
 ## Owner
 Owner: [SIGNAL_PERSON_NAME]

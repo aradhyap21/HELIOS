@@ -12,6 +12,7 @@ settings finish in well under a minute on CPU.
 from __future__ import annotations
 
 import argparse
+import copy
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,25 @@ DEFAULT_LR = 1e-3
 DEFAULT_PATIENCE = 10
 TRAIN_SAMPLES = 1000
 VAL_SAMPLES = 200
+
+
+def load_split(data_source: str, split: str):
+    """(X, y, already unstable).  "real230" and "real305" use one chamber length
+    only, so that the other length can serve as an unseen combustor."""
+    if data_source == "sim":
+        from tcn.sim_data import get_sim_dataset
+
+        return get_sim_dataset(split)
+    from tcn.real_data import assign_splits, load_recordings, stack
+
+    recordings = load_recordings()
+    where = assign_splits(recordings)
+    length = data_source.removeprefix("real")
+    return stack([
+        r for r in recordings
+        if (split == "all" or where[r["name"]] == split)
+        and (not length or float(r["combustor_length_mm"]) == float(length))
+    ])
 
 
 def compute_metrics(probs: np.ndarray, labels: np.ndarray, threshold: float = 0.5) -> dict:
@@ -93,10 +113,9 @@ def train(
     # 1. Data
     # ------------------------------------------------------------------
     print(f"Generating data ({data_source}) ...")
-    if data_source == "real":
-        from tcn.real_data import get_real_dataset
-        X_train, y_train = get_real_dataset("train")
-        X_val, y_val = get_real_dataset("val")
+    if data_source != "synthetic":
+        X_train, y_train, _ = load_split(data_source, "train")
+        X_val, y_val, _ = load_split(data_source, "val")
     else:
         X_train, y_train = generate_synthetic_dataset(TRAIN_SAMPLES, seed=seed)
         X_val, y_val = generate_synthetic_dataset(VAL_SAMPLES, seed=seed + 1)
@@ -107,7 +126,9 @@ def train(
     # ------------------------------------------------------------------
     # 2. Model + optimiser
     # ------------------------------------------------------------------
+    torch.manual_seed(seed)
     model = TCN()
+    model.fit_scaler(X_train)
     optimiser = torch.optim.Adam(model.parameters(), lr=lr)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimiser, mode="min", factor=0.5, patience=max(1, patience // 2)
@@ -119,6 +140,7 @@ def train(
     # ------------------------------------------------------------------
     print(f"Training for up to {epochs} epoch(s) (patience={patience}) ...")
     best_val_loss = float("inf")
+    best_state = copy.deepcopy(model.state_dict())
     epochs_no_improve = 0
 
     for epoch in range(1, epochs + 1):
@@ -156,6 +178,7 @@ def train(
         # Early stopping check
         if avg_val_loss < best_val_loss - 1e-4:
             best_val_loss = avg_val_loss
+            best_state = copy.deepcopy(model.state_dict())
             epochs_no_improve = 0
         else:
             epochs_no_improve += 1
@@ -164,8 +187,9 @@ def train(
                 break
 
     # ------------------------------------------------------------------
-    # 4. Calibration on validation set
+    # 4. Calibration on validation set, using the best epoch's weights
     # ------------------------------------------------------------------
+    model.load_state_dict(best_state)
     print(f"Fitting calibration ({calibration_mode}) on validation set ...")
     model.eval()
     all_logits: list[np.ndarray] = []
@@ -200,7 +224,7 @@ def train(
     # 5. Save checkpoint
     # ------------------------------------------------------------------
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_path = checkpoint_dir / "tcn_placeholder.pt"
+    ckpt_path = checkpoint_dir / f"tcn_{data_source}.pt"
     save_checkpoint(
         model,
         calibrator,
@@ -210,6 +234,7 @@ def train(
             "best_val_loss": best_val_loss,
             "metrics": metrics,
             "calibration_mode": calibration_mode,
+            "data_source": data_source,
         },
     )
     print(f"Checkpoint saved -> {ckpt_path}")
@@ -230,13 +255,13 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     parser.add_argument("--lr", type=float, default=DEFAULT_LR)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--data-source", type=str, choices=["synthetic", "real"], default="synthetic")
+    parser.add_argument("--data-source", type=str, choices=["synthetic", "sim", "real", "real230", "real305"], default="synthetic")
     parser.add_argument("--patience", type=int, default=DEFAULT_PATIENCE)
     parser.add_argument("--calibration-mode", type=str, choices=["platt", "isotonic", "beta"], default="platt")
     parser.add_argument(
         "--checkpoint-dir",
         type=Path,
-        default=DEFAULT_CHECKPOINT_DIR,
+        default=Path("models"),
     )
     args = parser.parse_args()
 
@@ -247,6 +272,8 @@ def main() -> None:
         checkpoint_dir=args.checkpoint_dir,
         seed=args.seed,
         data_source=args.data_source,
+        patience=args.patience,
+        calibration_mode=args.calibration_mode,
     )
 
 

@@ -50,7 +50,10 @@ This component implements a reinforcement learning controller that suppresses co
 5. Gymnasium custom environments: https://gymnasium.farama.org/
 
 ## Status
-Status: not started
+Status: working. `env.py` (Gymnasium), `safety.py` (hard limits applied to every command), `train.py` (PPO with a curriculum), `evaluate.py` (against no control and a simple rule).
+
+- The limits are enforced by the filter, not learned, so the violation rate is 0 for any policy.
+- The policy sees only the TCN output and engine state. The true amplitude is used in the reward alone.
 
 ## Owner
 Owner: [PESUDO VIGGA]

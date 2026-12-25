@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HELIOS engine simulator</title>
+<meta name="claude:search" content="Interactive 3D rocket engine simulator from the HELIOS project. Visitors pick a scenario or set pressure, throttle, temperature and mixture, watch the combustion oscillation grow, see a neural network warn, and hand control to a rule or a trained controller. The engine can be turned, cut open or sliced. Dark space theme.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Upset the flame in a 3D rocket engine and let a trained controller steady it. Computed live in your browser.">
+<meta name="theme-color" content="#050608">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050608'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23ff5a45'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<script>{const c=document.documentElement.classList;c.add("loading","waiting")}</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="solo">
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="marks" aria-hidden="true"></div>
+
+<main id="main">
+<section class="sim" id="simulator" data-scene="engine">
+ <nav aria-label="Site"><a class="home" rel="home" href="index.html">HELIOS</a><a href="index.html#recordings">Recordings</a><a href="index.html#network">The network</a><a href="index.html#built">What is built</a></nav>
+ <h1>Break the engine, then save it</h1>
+ <p class="lead">Pick what happens to this rocket engine. The oscillation, the network’s warning and the controller’s answer are all computed live on your device.</p>
+ <div class="tool">
+  <fieldset class="what"><legend>What happens</legend><div class="picks" id="cases"></div></fieldset>
+  <fieldset class="who"><legend>Who is in control</legend><div class="picks" id="ctrl"></div></fieldset>
+  <fieldset class="dials"><legend>Or set it yourself <span class="near" aria-hidden="true"><b id="amp2"></b> oscillation</span></legend>
+   <label for="s-p">Chamber pressure <output id="o-p"></output></label><input type="range" id="s-p" min="3" max="18" step=".1">
+   <label for="s-throttle">Throttle <output id="o-throttle"></output></label><input type="range" id="s-throttle" min="40" max="100" step="1">
+   <label for="s-temp">Propellant temperature <output id="o-temp"></output></label><input type="range" id="s-temp" min="280" max="360" step="1">
+   <label for="s-mr">Oxidiser to fuel <output id="o-mr"></output></label><input type="range" id="s-mr" min="1.6" max="3.4" step=".01">
+  </fieldset>
+ </div>
+ <div class="rig">
+ <div class="view" id="stage" role="img" aria-label="A 3D rocket engine cut open. The gas inside glows blue when the flame is steady and turns red and sloshes from side to side when it is unstable."></div>
+ <div class="dash">
+  <div class="bar"><div class="picks" role="radiogroup" aria-label="View of the engine" id="views"></div><button type="button" class="quiet" id="hold">Pause</button><button type="button" class="quiet" id="again">Start again</button></div>
+  <div class="meters"><p class="big"><b id="amp">0.2%</b> oscillation</p><p><b id="warn">0%</b> chance of trouble within 100 ms</p><p><b id="corr">0.00</b> mixture correction</p></div>
+  <canvas id="trace" role="img" aria-label="Oscillation over the last 1.5 seconds against the 5 percent limit"></canvas>
+  <p id="verdict" role="status"></p>
+ </div>
+ </div>
+ <p class="note">Shown 8 times slower than life. Oscillation is a share of chamber pressure, and 5% counts as unstable. The engine is a simplified model of eight sound waves in an invented chamber, not a real engine or Stanford’s burner.</p>
+</section>
+</main>
+<script>
+/* start the page's code, retrying if the connection drops */
+(function go(n){const s=document.createElement('script');s.type='module';s.src='simulator.js'+(n?'?r='+n:'');s.onerror=()=>{s.remove();n<4?setTimeout(go,800*2**n,n+1):document.documentElement.classList.remove('loading','waiting')};document.body.append(s)})(0)
+</script>
+</body>
+</html>
