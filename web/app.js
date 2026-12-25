@@ -4,7 +4,7 @@ import Lenis from './vendor/lenis-1.3.32.min.js';
 const $ = id => document.getElementById(id), root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // hydrogen %, pressure swing (RMS, Pa), level of the 300 to 1000 Hz tone (dB), its frequency (Hz): Stanford recordings, 305 mm, equivalence ratio 0.5
 const RUNS = [[45, 21.0, 119.6, 503], [50, 25.9, 121.9, 500], [60, 32.3, 123.8, 500], [65, 38.1, 125.1, 503], [70, 74.1, 131.2, 486], [72, 311.9, 143.8, 483], [73, 881.5, 152.9, 476], [75, 1092.4, 154.7, 474], [77, 1340.8, 156.5, 474], [80, 1706.6, 158.6, 474]].map(([h2, rms, nb, f0]) => ({ h2, rms, nb, f0 }));
-const MAX = 1706.6, HALF = RUNS.filter(r => [50, 60, 65, 70, 72, 73, 80].includes(r.h2)), HEAT = [0, .05, .1, .2, .6, .85, 1], num = v => Math.round(v).toLocaleString('en');
+const MAX = 1706.6, HALF = RUNS.filter(r => [50, 60, 65, 70, 72, 73, 80].includes(r.h2)), HEAT = [.05, .37, .43, .5, .7, .87, 1], num = v => Math.round(v).toLocaleString('en');
 
 let world = { set() {}, ridges() {}, pause() {}, paused: true };
 try { world = createWorld({ canvas: $('sky'), marks: $('marks'), runs: RUNS, wave: WAVE, still, off: () => document.documentElement.classList.add('nogl') }); } catch (e) { console.warn('3D is off:', e.message); root.classList.add('nogl'); $('pause').hidden = true; }
@@ -15,10 +15,10 @@ if (!still) { const l = new Lenis({ lerp: .085, anchors: true, prevent: n => n.m
 const tweens = new Map();
 function roll(el, to, write) { const from = el._v ?? to; el._v = to; if (still || from === to) return void (el.textContent = write(to)); cancelAnimationFrame(tweens.get(el)); const t0 = performance.now(), f = t => { const u = Math.min(1, (t - t0) / 600), e = 1 - (1 - u) ** 3; el.textContent = write(from + (to - from) * e); if (u < 1) tweens.set(el, requestAnimationFrame(f)); }; f(t0); }
 
-/* opening strip: two seconds of each recording, all to one scale */
+/* opening strip: two seconds of each recording, all to one square-root scale so the quiet ones stay readable */
 const N = 64;
-$('cells').innerHTML = HALF.map((r, i) => { const g = 36.5 / 2690, hot = r.nb > 140, [up, down] = STRIP[i]; return `<label style="--c:var(--${hot ? 'hot' : 'calm'})"><input type="radio" name="h2" id="h2-${r.h2}" value="${i}" ${i === 3 ? 'checked' : ''} aria-label="${r.h2}% hydrogen"><svg viewBox="0 0 ${N * 4} 74" preserveAspectRatio="none" aria-hidden="true">${up.map((a, x) => { const u = Math.max(.8, a * g), d = Math.max(.8, down[x] * g); return `<rect x="${x * 4}" y="${(37 - u).toFixed(1)}" width="2.4" height="${(u + d).toFixed(1)}"/>`; }).join('')}</svg><span>${r.h2}%</span></label>`; }).join('');
-function pick(i) { const r = HALF[i], hot = r.nb > 140; world.set({ heat: HEAT[i], swing: Math.sqrt(r.rms / MAX) }); root.style.setProperty('--flame', `var(--${hot ? 'hot' : 'calm'})`); roll($('pa'), r.rms, v => num(v) + ' Pa'); $('state').textContent = `pressure swing at ${r.h2}% hydrogen, ${r.h2 === 72 ? 'bursting in and out of instability' : hot ? 'unstable' : 'stable'}`; }
+$('cells').innerHTML = HALF.map((r, i) => { const g = v => 36.5 * Math.sqrt(Math.max(0, v) / 2690), hot = r.nb > 140, [up, down] = STRIP[i]; return `<label style="--c:var(--${hot ? 'hot' : 'calm'})"><input type="radio" name="h2" id="h2-${r.h2}" value="${i}" ${i === 3 ? 'checked' : ''} aria-label="${r.h2}% hydrogen"><svg viewBox="0 0 ${N * 4} 74" preserveAspectRatio="none" aria-hidden="true">${up.map((a, x) => { const u = Math.max(.8, g(a)), d = Math.max(.8, g(down[x])); return `<rect x="${x * 4}" y="${(37 - u).toFixed(1)}" width="2.4" height="${(u + d).toFixed(1)}"/>`; }).join('')}</svg><span>${r.h2}%</span></label>`; }).join('');
+function pick(i) { const r = HALF[i], hot = r.nb > 140; world.set({ heat: HEAT[i], swing: Math.log(r.rms / 20) / Math.log(MAX / 20) }); root.style.setProperty('--flame', `var(--${hot ? 'hot' : 'calm'})`); roll($('pa'), r.rms, v => num(v) + ' Pa'); $('state').textContent = `pressure swing at ${r.h2}% hydrogen, ${r.h2 === 72 ? 'bursting in and out of instability' : hot ? 'unstable' : 'stable'}`; }
 $('cells').addEventListener('change', e => pick(+e.target.value));
 const lab = () => { $('pause').textContent = world.paused ? 'Play motion' : 'Pause motion'; $('pause').setAttribute('aria-pressed', world.paused); };
 $('pause').addEventListener('click', () => { world.pause(!world.paused); lab(); }); lab();
