@@ -9,6 +9,8 @@ commands to reproduce them: `models/README.md`.
 
 - `python -m integration.run` runs the closed loop with and without control
 - `pytest` runs all tests
+- `python -m http.server 8000 --directory web` serves the project page and, at
+  `/simulator.html`, the 3D engine simulator (see `web/README.md`)
 
 ## Branching Strategy
 - Feature branches named `feature/folder-member` (e.g. `feature/simulator-priya`)
