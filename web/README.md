@@ -18,8 +18,9 @@ Then open http://localhost:8000/simulator.html.
 | `chamber.js` | The 3D engine |
 | `sim.js` | Scenarios, sliders and read-outs |
 | `scene.js`, `app.js` | The 3D world and behaviour of the project page |
+| `load.js` | Late loading of the heavy files, with retries and a stand-in until the 3D is ready |
 
 `engine.js` repeats the constants of `simulator/config.py` and the limits of `rl/safety.py`. Change both together.
 
-`data.js` holds a reduced extract of the Stanford recordings by Akoush, Vignat, Finley, Chung and Ihme
+`app.js` and `wave.js` hold a reduced extract of the Stanford recordings by Akoush, Vignat, Finley, Chung and Ihme
 (doi 10.25740/fs912pm2448), CC BY-NC-SA 4.0. Libraries and fonts keep their licences in `vendor/` and `fonts/`.

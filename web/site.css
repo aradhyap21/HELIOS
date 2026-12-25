@@ -19,7 +19,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 #marks span{position:absolute;left:0;top:0;white-space:nowrap;font-size:16px;line-height:1.2;opacity:0;will-change:transform}
 #marks b{font-weight:700}
 .nogl #sky,.nogl #marks{visibility:hidden}
-.nogl #stage{display:grid;place-items:end center}.nogl #stage::after{content:"The 3D view has stopped on this device. The simulation still runs. Reload to try 3D again.";max-width:34ch;text-align:center}
+.nogl #stage{display:grid;place-items:end center}
 .nogl .view{background:radial-gradient(circle at center,#ff9a72 0,#d8321f 24%,#3a0a08 38%,transparent 46%)}
 
 /* every section is at least a screen, with a gap for the camera to travel */
@@ -146,7 +146,9 @@ footer{grid-row:3;align-self:start;font-size:15px;color:var(--soft);display:grid
 .hero .view::before{aspect-ratio:1;height:min(84%,100cqh);max-width:84%;border-radius:50%}
 #stage::before{aspect-ratio:2.2/1.34;max-height:96%;max-width:92%;clip-path:polygon(0 38%,6% 33%,11% 17%,43% 24%,56% 41%,64% 31%,96% 15%,99% 50%,91% 88%,85% 90%,73% 74%,58% 62%,48% 69%,15% 62%,6% 49%,0 46%)}
 .loading .hero .view::before,.loading #stage::before{opacity:1}
-.loading :is(#cells,#cases,#ctrl,#views):empty{min-height:46px;flex:1;border-radius:23px}.loading #cells:empty{min-height:110px;border-radius:8px}.loading #cases:empty{min-height:154px}.loading #trace{border-radius:8px}.loading :is(#pa,#amp,#warn,#corr){color:transparent;border-radius:8px;width:3.2em;max-width:100%}
-.loading :is(.hero .view,#stage)::before,.loading :is(#cells,#cases,#ctrl,#views):empty,.loading :is(#trace,#pa,#amp,#warn,#corr){background:linear-gradient(100deg,#12171d 35%,#3a4856 50%,#12171d 65%) 0 0/250% 100%;animation:shimmer 1.5s linear infinite}
+.waiting :is(#cells,#cases,#ctrl,#views):empty{min-height:46px;flex:1;border-radius:23px}.waiting #cells:empty{min-height:110px;border-radius:8px}.waiting #cases:empty{min-height:154px}.waiting #trace{border-radius:8px}.waiting :is(#pa,#amp,#warn,#corr){color:transparent;border-radius:8px;width:3.2em;max-width:100%}
+.loading :is(.hero .view,#stage)::before,.waiting :is(#cells,#cases,#ctrl,#views):empty,.waiting :is(#trace,#pa,#amp,#warn,#corr),.asleep #score{background:linear-gradient(100deg,#12171d 35%,#3a4856 50%,#12171d 65%) 0 0/250% 100%;animation:shimmer 1.5s linear infinite}
 @keyframes shimmer{from{background-position:125% 0}to{background-position:-25% 0}}
-@media(prefers-reduced-motion:reduce){.loading *,.loading *::before{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.loading *,.loading *::before,.waiting *,.asleep *{animation:none!important}}
+.asleep #score{color:transparent;border-radius:12px;width:3em;max-width:100%}
+.nogl #stage::after{content:"The 3D view is off for now. The simulation still runs.";max-width:34ch;text-align:center}

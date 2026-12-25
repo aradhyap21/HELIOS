@@ -1,5 +1,6 @@
 // The forward pass of tcn/model.py (eval mode) plus Platt scaling, in plain JavaScript.
-const TCN = (() => {
+import { TCN_META, TCN_WEIGHTS_F16 } from './weights.js';
+export const TCN = (() => {
   const bytes = Uint8Array.from(atob(TCN_WEIGHTS_F16), c => c.charCodeAt(0));
   const view = new DataView(bytes.buffer), W = {};
   const half = h => { const s = h & 0x8000 ? -1 : 1, e = h >> 10 & 31, f = h & 1023; return e ? s * 2 ** (e - 15) * (1 + f / 1024) : s * 2 ** -14 * (f / 1024); };
