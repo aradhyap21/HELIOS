@@ -29,3 +29,8 @@ commands to reproduce them: `models/README.md`.
 2. Stay within assigned folder hierarchy
 3. Use shared documentation in `/docs`
 4. Coordinate cross-folder changes through `integration` folder PRs
+
+## Licence
+The code is under the MIT licence (`LICENSE`). Models and extracts made from the
+Stanford recordings are CC BY-NC-SA 4.0, for non-commercial use only; see
+`THIRD_PARTY.md`.
