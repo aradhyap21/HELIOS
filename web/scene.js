@@ -12,7 +12,7 @@ const CALM = new T.Color('#7fdcff'), HOT = new T.Color('#ff6a55'), INK = new T.C
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function createWorld({ canvas, marks, runs, wave, still, chamber, off }) {
+export function createWorld({ canvas, marks, runs, wave, still, chamber, off, ready }) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.setClearColor(BG); gl.localClippingEnabled = true;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 400), tan = Math.tan(16 * Math.PI / 180);
@@ -178,7 +178,7 @@ export function createWorld({ canvas, marks, runs, wave, still, chamber, off }) 
 
     cam.updateMatrixWorld(); for (const l of labels) { const w = clamp(weights[l.w] * 3 - 2) * ((small && (l.small === false || l.wide)) || (l.part && (st.view === 2 || Math.abs(spin.az) > .5)) ? 0 : 1); if (w < .01) { if (l.shown) { l.el.style.opacity = 0; l.shown = 0; } continue; } l.shown = 1; const p = l.pos().clone(); if (l.w === 'ridges') p.applyMatrix4(ridges.matrixWorld); p.project(cam);
       const x = (p.x + 1) / 2 * W + l.dx, y = (1 - p.y) / 2 * H + l.dy; l.el.style.opacity = w; l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(${-l.ax * 100}%,-50%)`; if (l.inner) { l.el.style.color = '#081016'; l.el.style.fontWeight = 700; l.el.style.fontSize = small ? '13px' : ''; } }
-    gl.clear(); gl.render(far, farCam); gl.clearDepth(); gl.render(scene, cam);
+    gl.clear(); gl.render(far, farCam); gl.clearDepth(); gl.render(scene, cam); if (ready) { const r = ready; ready = null; requestAnimationFrame(r); }
   }
   addEventListener('resize', resize); new ResizeObserver(measure).observe(document.getElementById('main')); document.fonts?.ready.then(measure);
   if (matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; }, { passive: true });

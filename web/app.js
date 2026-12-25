@@ -7,7 +7,7 @@ const RUNS = [[45, 21.0, 119.6, 503], [50, 25.9, 121.9, 500], [60, 32.3, 123.8, 
 const MAX = 1706.6, HALF = RUNS.filter(r => [50, 60, 65, 70, 72, 73, 80].includes(r.h2)), HEAT = [.05, .37, .43, .5, .7, .87, 1], num = v => Math.round(v).toLocaleString('en');
 
 let world = { set() {}, ridges() {}, pause() {}, paused: true };
-try { world = createWorld({ canvas: $('sky'), marks: $('marks'), runs: RUNS, wave: WAVE, still, off: () => document.documentElement.classList.add('nogl') }); } catch (e) { console.warn('3D is off:', e.message); root.classList.add('nogl'); $('pause').hidden = true; }
+try { world = createWorld({ canvas: $('sky'), marks: $('marks'), runs: RUNS, wave: WAVE, still, off: () => document.documentElement.classList.add('nogl'), ready: () => document.documentElement.classList.remove('loading') }); } catch (e) { console.warn('3D is off:', e.message); root.classList.add('nogl'); document.documentElement.classList.remove('loading'); $('pause').hidden = true; }
 
 /* smooth wheel scrolling on top of the native scroll position; touch and keys stay native */
 if (!still) { const l = new Lenis({ lerp: .085, anchors: true, prevent: n => n.matches?.('pre,.scroll') }); const f = t => { l.raf(t); requestAnimationFrame(f); }; requestAnimationFrame(f); }

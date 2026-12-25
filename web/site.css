@@ -138,3 +138,15 @@ footer{grid-row:3;align-self:start;font-size:15px;color:var(--soft);display:grid
  #marks span{font-size:14px}pre{font-size:15px;padding:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* loading shimmer: a stand-in for the star, the engine and the controls until they are ready */
+#sky,#marks{transition:opacity .7s}.loading #sky,.loading #marks{opacity:0}
+.hero .view,#stage{position:relative}
+.hero .view::before,#stage::before{content:"";position:absolute;inset:0;margin:auto;opacity:0;transition:opacity .5s;pointer-events:none}
+.hero .view::before{aspect-ratio:1;height:min(84%,100cqh);max-width:84%;border-radius:50%}
+#stage::before{aspect-ratio:2.2/1.34;max-height:96%;max-width:92%;clip-path:polygon(0 38%,6% 33%,11% 17%,43% 24%,56% 41%,64% 31%,96% 15%,99% 50%,91% 88%,85% 90%,73% 74%,58% 62%,48% 69%,15% 62%,6% 49%,0 46%)}
+.loading .hero .view::before,.loading #stage::before{opacity:1}
+.loading :is(#cells,#cases,#ctrl,#views):empty{min-height:46px;flex:1;border-radius:23px}.loading #cells:empty{min-height:110px;border-radius:8px}.loading #cases:empty{min-height:154px}.loading #trace{border-radius:8px}.loading :is(#pa,#amp,#warn,#corr){color:transparent;border-radius:8px;width:3.2em;max-width:100%}
+.loading :is(.hero .view,#stage)::before,.loading :is(#cells,#cases,#ctrl,#views):empty,.loading :is(#trace,#pa,#amp,#warn,#corr){background:linear-gradient(100deg,#12171d 35%,#3a4856 50%,#12171d 65%) 0 0/250% 100%;animation:shimmer 1.5s linear infinite}
+@keyframes shimmer{from{background-position:125% 0}to{background-position:-25% 0}}
+@media(prefers-reduced-motion:reduce){.loading *,.loading *::before{animation:none!important}}
