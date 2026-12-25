@@ -1,5 +1,8 @@
 # Combustion Instability Prediction & Control System
 
+Website: https://aradhyap21.github.io/HELIOS/ and
+[3D engine simulator](https://aradhyap21.github.io/HELIOS/simulator.html)
+
 ## Data Flow
 `simulator` -> preprocessing -> `signal` (STFT) -> `tcn` (Predictor) -> `rl` (Controller) -> `simulator`
 
