@@ -12,7 +12,7 @@ const CALM = new T.Color('#7fdcff'), HOT = new T.Color('#ff6a55'), INK = new T.C
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function createWorld({ canvas, marks, runs, wave, still, chamber }) {
+export function createWorld({ canvas, marks, runs, wave, still, chamber, off }) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.setClearColor(BG); gl.localClippingEnabled = true;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 400), tan = Math.tan(16 * Math.PI / 180);
@@ -133,14 +133,16 @@ export function createWorld({ canvas, marks, runs, wave, still, chamber }) {
   };
   const secs = [...document.querySelectorAll('[data-scene]')].map(el => ({ el, id: el.dataset.scene, view: el.querySelector('.view'), box: null }));
   const st = { heat: .55, swing: .25, thr: 140, half: .215, layers: 3, mod: 2, amp: .002, view: 0 }, cur = { heat: 0, swing: .05, thr: 140, half: .215, amp: .002, mx: 0, my: 0, pos: 0 }, mouse = { x: 0, y: 0 };
-  let W = 0, H = 0, time = 0, paused = still, last = 0, need = 3, slow = 0, ratio = 1, small = false, lineBox;
+  let W = 0, H = 0, time = 0, paused = still, last = 0, need = 3, slow = 0, ratio = 1, level = 0, lost = false, losses = 0, small = false, lineBox;
   const weights = {}, spin = { az: 0, el: 0, taz: 0, tel: 0 }, VIEWS = [[.5, .3, 2.2, 1.34], [.62, .26, 2.2, 1.34], [1.36, .06, .98, .98]], vc = [.5, .3, 2.2, 1.34];
 
   function measure() { const y = scrollY; for (const s of secs) { const b = s.view.getBoundingClientRect(), r = s.el.getBoundingClientRect(); s.box = { x: b.left + b.width / 2, y: b.top + y + b.height / 2, w: b.width / 2, h: b.height / 2, top: r.top + y }; if (s.id === 'line') { S.line.w = 3.2 * s.box.w / (s.box.w - 15); S_line(s.box, small ? 40 : 64); lineBox = s.box; } } need = 3; }
-  function resize() { W = innerWidth; H = innerHeight; small = W < 821; { const v = small ? 1.9 : 1; runs.forEach((r, i) => { chart[i].y = Y(r.rms) * v; }); S.constellation.h = 1.95 * v; S.constellation.w = small ? 3.9 : 3.75; S.constellation.el = small ? 0 : .06; S.orbit.el = small ? .95 : .42; S.orbit.h = small ? 2.4 : 1.5; ringMat.uniforms.gain.value = small ? .5 : 1; } ratio = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * (slow > 40 ? .6 : 1); gl.setPixelRatio(ratio); gl.setSize(W, H, false); uni.px.value = ratio * 1.15; farCam.aspect = W / H; farCam.updateProjectionMatrix(); cam.aspect = W / H; measure(); }
+  function resize() { W = innerWidth; H = innerHeight; small = W < 821; { const v = small ? 1.9 : 1; runs.forEach((r, i) => { chart[i].y = Y(r.rms) * v; }); S.constellation.h = 1.95 * v; S.constellation.w = small ? 3.9 : 3.75; S.constellation.el = small ? 0 : .06; S.orbit.el = small ? .95 : .42; S.orbit.h = small ? 2.4 : 1.5; ringMat.uniforms.gain.value = small ? .5 : 1; } /* never more than about two million pixels, and fewer each time the device falls behind */
+    ratio = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.5, Math.sqrt(2e6 / (W * H))) * [1, .7, .5, .35][level]; gl.setPixelRatio(ratio); gl.setSize(W, H, false); uni.px.value = ratio * 1.15; farCam.aspect = W / H; farCam.updateProjectionMatrix(); cam.aspect = W / H; measure(); }
 
   function frame(ms) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016); if (ms - last > 45 && !document.hidden) { if (++slow === 41) resize(); } else if (slow < 40) slow = Math.max(0, slow - .5); last = ms; if (document.hidden) return;
+    requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016); const gap = ms - last; last = ms; if (document.hidden || lost) { slow = 0; return; }
+    if (gap > 30 && gap < 3000) slow += gap; else slow = Math.max(0, slow - 25); if (slow > 900 && level < 3) { level++; slow = -300; resize(); }
     if (!paused) time += dt; const k = still ? 1 : 1 - Math.exp(-dt * 5);
     /* where are we between sections */
     let pos = 0; for (let i = 1; i < secs.length; i++) { const u = clamp((H * .98 - (secs[i].box.top - scrollY)) / (H * .8)); if (u > 0) pos = i - 1 + u; }
@@ -180,7 +182,11 @@ export function createWorld({ canvas, marks, runs, wave, still, chamber }) {
   }
   addEventListener('resize', resize); new ResizeObserver(measure).observe(document.getElementById('main')); document.fonts?.ready.then(measure);
   if (matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; }, { passive: true });
-  resize(); gl.compile(scene, cam); requestAnimationFrame(frame);
+  /* the graphics chip can reset under load or in a background tab: come back lighter, and give up 3D after the third time */
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (++losses > 2) { off?.(); } });
+  canvas.addEventListener('webglcontextrestored', () => { if (losses > 2) return; engine?.rebake(); gl.setClearColor(BG); gl.autoClear = false; level = Math.min(3, level + 1); lost = false; resize(); });
+  /* let the shaders compile without freezing the page */
+  resize(); Promise.race([gl.compileAsync(scene, cam), new Promise(r => setTimeout(r, 4000))]).catch(() => {}).then(() => requestAnimationFrame(frame));
   return {
     set(o) { Object.assign(st, o); need = 3; if (still && 'heat' in o) cur.heat = o.heat; },
     ridges(x, rising) { goal.set(x); for (let f = 0; f < 17; f++) tintGoal[f] = rising.has(f) ? 1 : 0; need = 3; },

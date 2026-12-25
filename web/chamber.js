@@ -12,9 +12,9 @@ export function createChamber({ gl, noise, uni }) {
   const studio = new T.Scene(), panel = (x, y, z, w, h, c, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
   studio.add(new T.Mesh(new T.SphereGeometry(20, 24, 12), new T.MeshBasicMaterial({ color: '#0b0f14', side: T.DoubleSide })));
   panel(-2, 9, 5, 14, 4, '#eaf4ff', 11); panel(6, 1, 9, 5, 8, '#cfe6ff', 6); panel(-3, -1, 10, 4, 5, '#dcecff', 3.5); panel(-10, 0, 4, 3, 9, '#9fd8ff', 2.2); panel(2, -9, 5, 12, 2, '#ffb49a', 1.5); panel(0, 4, -10, 16, 3, '#ffffff', 2.4);
-  const bake = new T.PMREMGenerator(gl), env = bake.fromScene(studio, .02).texture; bake.dispose();
+  const mats = []; let env, target; const bake = () => { const b = new T.PMREMGenerator(gl); target = b.fromScene(studio, .02); env = target.texture; b.dispose(); for (const m of mats) m.envMap = env; }; bake();
 
-  const clip = new T.Plane(new T.Vector3(-1, 0, 0), 9), metal = (color, rough, metalness = 1, extra = {}) => new T.MeshStandardMaterial({ color, roughness: rough, metalness, envMap: env, clippingPlanes: [clip], ...extra });
+  const clip = new T.Plane(new T.Vector3(-1, 0, 0), 9), metal = (color, rough, metalness = 1, extra = {}) => { const m = new T.MeshStandardMaterial({ color, roughness: rough, metalness, envMap: env, clippingPlanes: [clip], ...extra }); mats.push(m); return m; };
   const steel = metal('#cdd6dd', .36), dark = metal('#7f8a94', .4), copper = metal('#c98058', .33, 1, { side: T.DoubleSide, emissive: '#ff4a26', emissiveIntensity: 0 }), rim = metal('#dfe6ec', .3, 1, { side: T.DoubleSide }), brass = metal('#c7a36a', .32), blue = metal('#7ea9bd', .3);
   const put = (geo, mat, to = g) => { const m = new T.Mesh(geo, mat); to.add(m); return m; };
 
@@ -48,19 +48,22 @@ export function createChamber({ gl, noise, uni }) {
     arc(CUT0, TAU - OPEN, g); arc(CUT0 - OPEN, OPEN, lid);
     tube([[.55, y, -.62], [.86, .86, -.55], [.92, .2, -.42], [.88, -.7, -.3], [.8, -1.22, -.2], [.64, -1.36, -.12]], .06, brass); }
 
+  /* smooth 3D noise from one small texture, so each step of the march costs two lookups */
+  const noiseTex = (() => { const n = 128, h = new Uint8Array(n * n), d = new Uint8Array(n * n * 2); let s = 7; for (let i = 0; i < n * n; i++) h[i] = (s = s * 48271 % 2147483647) >> 8 & 255; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; d[i * 2] = h[i]; d[i * 2 + 1] = h[(y + 17) % n * n + (x + 37) % n]; } const t = new T.DataTexture(d, n, n, T.RGFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
+  const FAST = 'uniform sampler2D nz;float nt(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec2 r=textureLod(nz,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/128.,0.).rg;return mix(r.x,r.y,f.z)*1.7-.85;}';
   /* the gas: fixed-step march through a body that follows the inner wall and runs on as the plume */
   const RAD = `float R(float y){if(y<-.15)return .6;if(y<.42){float u=(y+.15)/.57;return mix(.6,.25,u*u*(3.-2.*u));}if(y<1.75){float u=(y-.42)/1.33;return .25+.61*pow(u,.72)*(1.12-.12*u)*min(1.,.55+u*3.);}return .86+.05*sin((y-1.75)*2.6)*exp(-(y-1.75)*.5)-(y-1.75)*.06;}`;
   const END = 4.3, by = Array.from({ length: 110 }, (_, i) => -1.24 + i / 109 * (END + 1.24)), rad = y => y < 1.75 ? inner(y) * .985 - .004 : .86 + .05 * Math.sin((y - 1.75) * 2.6) * Math.exp(-(y - 1.75) * .5) - (y - 1.75) * .06;
-  const gasU = { t: { value: 0 }, amp: { value: 0 }, turn: { value: 0 }, on: { value: 1 }, eye: { value: new T.Vector3() } };
+  const gasU = { t: { value: 0 }, amp: { value: 0 }, turn: { value: 0 }, nz: { value: noiseTex }, on: { value: 1 }, eye: { value: new T.Vector3() } };
   const gas = put(new T.LatheGeometry(by.map(y => new T.Vector2(rad(y), y)), 96), new T.ShaderMaterial({ uniforms: gasU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: noise + RAD + `varying vec3 p;uniform vec3 eye;uniform float t,amp,turn,on;
+    fragmentShader: FAST + RAD + `varying vec3 p;uniform vec3 eye;uniform float t,amp,turn,on;
      float J(float r){float x=1.8412*r;return x*.5*(1.-x*x*.125+x*x*x*x*.0052);}
-     void main(){vec3 d=normalize(p-eye),q=p;float L=p.y>1.7?1.9:1.35,h=L/20.;q+=d*h*fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);vec3 c=vec3(0.);
+     void main(){vec3 d=normalize(p-eye),q=p;float L=p.y>1.7?1.9:1.35,h=L/14.;vec2 tc=vec2(sin(turn),cos(turn));q+=d*h*fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);vec3 c=vec3(0.);
       float hot=clamp(amp/.05,0.,1.6);
-      for(int i=0;i<20;i++){float y=q.y,r=length(q.xz),w=R(y);float in_=smoothstep(1.,.86,r/w)*step(-1.24,y)*step(y,${END.toFixed(1)});
-       if(in_>0.){vec3 s=vec3(q.x*5.,q.y*1.9-t*4.2,q.z*5.);float f=n3(s)+.5*n3(s*2.1+3.);
-        float mode=J(r/.62)*cos(atan(q.x,q.z)-turn)*1.72*smoothstep(.75,-.35,y);
+      for(int i=0;i<14;i++){float y=q.y,r=length(q.xz),w=R(y);float in_=smoothstep(1.,.86,r/w)*step(-1.24,y)*step(y,${END.toFixed(1)});
+       if(in_>.01){vec3 s=vec3(q.x*5.,q.y*1.9-t*4.2,q.z*5.);float f=nt(s)+.5*nt(s*2.1+3.);
+        float mode=J(r/.62)*dot(q.xz,tc)/max(r,.001)*1.72*smoothstep(.75,-.35,y);
         float push=mode*min(hot,1.3);
         float core=smoothstep(-1.24,-.75,y),den=(.55+.75*f)*mix(.35,1.,core);
         float th=exp(-pow((y-.42)*2.6,2.))*1.6;
@@ -75,13 +78,13 @@ export function createChamber({ gl, noise, uni }) {
   /* pressure across the chamber, for the cross-section view */
   const slice = put(new T.CircleGeometry(.615, 96), new T.ShaderMaterial({ uniforms: gasU, transparent: true, side: T.DoubleSide,
     vertexShader: 'varying vec2 q;void main(){q=position.xy/.615;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: noise + `varying vec2 q;uniform float t,amp,turn,on;float J(float r){float x=1.8412*r;return x*.5*(1.-x*x*.125+x*x*x*x*.0052);}
-     void main(){float r=length(q),hot=clamp(amp/.05,0.,1.6),m=J(r)*1.72*cos(atan(q.x,-q.y)-turn),v=m*min(hot,1.25),f=n3(vec3(q*4.,t*.8))+.5*n3(vec3(q*9.,t*1.3));
+    fragmentShader: FAST + `varying vec2 q;uniform float t,amp,turn,on;float J(float r){float x=1.8412*r;return x*.5*(1.-x*x*.125+x*x*x*x*.0052);}
+     void main(){float r=length(q),hot=clamp(amp/.05,0.,1.6),m=J(r)*1.72*cos(atan(q.x,-q.y)-turn),v=m*min(hot,1.25),f=nt(vec3(q*4.,t*.8))+.5*nt(vec3(q*9.,t*1.3));
       vec3 mid=vec3(.07,.13,.18)+vec3(.1,.2,.27)*f*.5;vec3 c=v>0.?mix(mid,vec3(1.,.42,.33),smoothstep(0.,.85,v)):mix(mid,vec3(.5,.86,1.),smoothstep(0.,.85,-v));
       float lines=smoothstep(.05,.0,abs(fract(m*4.+.5)-.5)/ (fwidth(m*4.)+.0001)*.05)*min(hot,1.)*.28;c+=lines;gl_FragColor=vec4(c,1.-on);}` })); slice.rotation.x = Math.PI / 2; slice.position.y = -.62; slice.renderOrder = 1;
   const local = new T.Vector3(), warmC = new T.Color('#c98058');
   let open = 1, cross = 0, own = 0, was = 0;
-  return { root, parts: { injector: [-1.4, .86, -1], chamber: [-.55, .8, 1], throat: [.44, .66, 1], nozzle: [1.3, 1.02, -1] },
+  return { root, rebake: bake, parts: { injector: [-1.4, .86, -1], chamber: [-.55, .8, 1], throat: [.44, .66, 1], nozzle: [1.3, 1.02, -1] },
     /* view: 0 cutaway, 1 closed, 2 cross-section */
     draw({ amp, view, freeze, k, time, cam, show }) {
       if (!freeze) own += Math.max(0, Math.min(.1, time - was)); was = time; time = own; gasU.t.value = own;

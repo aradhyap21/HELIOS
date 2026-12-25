@@ -18,6 +18,8 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 #marks{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #marks span{position:absolute;left:0;top:0;white-space:nowrap;font-size:16px;line-height:1.2;opacity:0;will-change:transform}
 #marks b{font-weight:700}
+.nogl #sky,.nogl #marks{visibility:hidden}
+.nogl #stage{display:grid;place-items:end center}.nogl #stage::after{content:"The 3D view has stopped on this device. The simulation still runs. Reload to try 3D again.";max-width:34ch;text-align:center}
 .nogl .view{background:radial-gradient(circle at center,#ff9a72 0,#d8321f 24%,#3a0a08 38%,transparent 46%)}
 
 /* every section is at least a screen, with a gap for the camera to travel */
