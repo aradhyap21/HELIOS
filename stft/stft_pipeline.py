@@ -47,8 +47,8 @@ def _validate(pressure: np.ndarray, sample_rate: int, window_size: int) -> np.nd
     return pressure
 
 
-def _band_energies_dB(zxx: np.ndarray, freqs: np.ndarray) -> np.ndarray:
-    """Average spectral power per 1 kHz band, returned in dB.
+def _band_energies_dB(zxx: np.ndarray, freqs: np.ndarray, edges) -> np.ndarray:
+    """Average spectral power per frequency band, returned in dB.
 
     Parameters
     ----------
@@ -64,7 +64,7 @@ def _band_energies_dB(zxx: np.ndarray, freqs: np.ndarray) -> np.ndarray:
     power = np.abs(zxx) ** 2  # (n_freq, n_windows)
     features = np.zeros((zxx.shape[1], N_FREQ_BANDS), dtype=np.float32)
     for i in range(N_FREQ_BANDS):
-        lo, hi = FREQ_EDGES[i], FREQ_EDGES[i + 1]
+        lo, hi = edges[i], edges[i + 1]
         band_mask = (freqs >= lo) & (freqs < hi)
         # Bins may fall on band edges; guard against an empty mask.
         if not np.any(band_mask):
@@ -79,6 +79,7 @@ def extract_features(
     sample_rate: int,
     window_size: int,
     metadata=None,
+    edges=FREQ_EDGES,
 ) -> dict:
     """Run a short-time Fourier transform over ``pressure_array``.
 
@@ -114,7 +115,7 @@ def extract_features(
         noverlap=window_size // 2,
     )
 
-    features = _band_energies_dB(zxx, freqs)
+    features = _band_energies_dB(zxx, freqs, edges)
     timestamps = times.astype(np.float32)
 
     out: dict = {

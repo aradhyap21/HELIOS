@@ -2,6 +2,7 @@ numpy
 scipy
 matplotlib
 torch
+scikit-learn
 gymnasium
 stable-baselines3
 pytest

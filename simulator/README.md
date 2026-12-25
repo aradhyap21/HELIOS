@@ -35,7 +35,10 @@ This component implements a Galerkin-based modal decomposition model of rocket e
 4. Nyquist-Shannon sampling: understand minimum sample rate requirements
 
 ## Status
-Status: not started
+Status: working. An eight-mode Galerkin model with a time-lagged flame, integrated as averaged amplitude equations (`model.py`), batch generation (`generate.py`) and validation (`validate.py`).
+
+- `python -m simulator.validate` checks the spectral peak against theory and the growth rates against a direct integration of the delay equation. No published spectrogram of this chamber exists to compare with: its parameters are illustrative, not fitted to an engine.
+- `simulate(...)` also takes `duration` and `seed`; `Chamber` can be advanced step by step while parameters change.
 
 ## Owner
 Owner: [PHYSICS_PERSON_NAME]

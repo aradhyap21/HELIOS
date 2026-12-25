@@ -18,6 +18,7 @@ build/
 *.pt
 *.pth
 *.ckpt
+!models/*.pt
 
 # Data (keep .gitkeep)
 data/*

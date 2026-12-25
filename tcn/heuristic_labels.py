@@ -1,57 +1,37 @@
-"""
-Step 3 — Derive heuristic instability labels.
+"""Instability measure for the Stanford recordings.
 
-We compute a simple instability indicator (RMS of pressure) per file and 
-compare it against a threshold. 
+The instability is a tone at the chamber's fundamental, about 450-800 Hz
+depending on length and mixture, so it is measured there: the amplitude
+envelope of the pressure between 300 and 1000 Hz.
 
-HEURISTIC LABEL WARNING: 
-These are derived labels based on signal energy, not ground-truth labels 
-from the authors. Ideally, this should be cross-checked against the 
-original Stanford thermoacoustic paper's stability map for these (phi, XH2) 
-combinations.
+An earlier version used the 3-5 kHz band.  That band holds almost none of the
+instability (2 Pa of a 2000 Pa oscillation), so its labels did not mark it.
 """
+
+from __future__ import annotations
 
 import numpy as np
-from pathlib import Path
-from tcn.real_data_catalog import build_data_catalog
+from scipy.signal import butter, hilbert, sosfiltfilt
 
-from scipy.signal import butter, filtfilt
+FS = 40_000
+FUNDAMENTAL_BAND_HZ = (300.0, 1000.0)
+P_REF = 20e-6  # Pa, reference of dB SPL
 
-# Heuristic threshold: auto-selected from gap analysis
-RMS_THRESHOLD_PA = 0.48 
 
-def compute_heuristic_label(pressure_pa: np.ndarray, threshold: float = RMS_THRESHOLD_PA) -> tuple[int, float]:
+def fundamental_envelope(pressure_pa: np.ndarray, fs: int = FS, smooth_s: float = 0.010) -> np.ndarray:
+    """Amplitude in Pa of the fundamental tone over time.
+
+    The filter looks both ways in time, so use this for labels only, never as
+    an input of a predictor.
     """
-    Computes a heuristic binary label (0=stable, 1=unstable) based on narrowband RMS pressure.
-    """
-    p_centered = pressure_pa - np.mean(pressure_pa)
-    
-    # Narrowband filter (3-5 kHz)
-    fs = 40000
-    nyq = fs / 2.0
-    b, a = butter(4, [3000 / nyq, 5000 / nyq], btype="band")
-    filtered = filtfilt(b, a, p_centered)
-    
-    rms_pressure = np.sqrt(np.mean(filtered**2))
-    
-    return 1 if rms_pressure > threshold else 0, rms_pressure
+    sos = butter(4, FUNDAMENTAL_BAND_HZ, btype="band", fs=fs, output="sos")
+    tone = sosfiltfilt(sos, np.asarray(pressure_pa, float) - np.mean(pressure_pa))
+    n = max(1, int(smooth_s * fs))
+    power = np.abs(hilbert(tone)) ** 2
+    total = np.concatenate([[0.0], np.cumsum(np.pad(power, (n // 2, n - 1 - n // 2), mode="edge"))])
+    return np.sqrt((total[n:] - total[:-n]) / n).astype(np.float32)
 
-def main():
-    catalog = build_data_catalog()
-    
-    print("\n=== Heuristic Instability Labels ===")
-    print(f"{'Filename':<35} | {'H2 %':<6} | {'RMS Pressure (Pa)':<18} | {'Label (0/1)':<11}")
-    print("-" * 80)
-    
-    for item in catalog:
-        # Load the data
-        arr = np.load(item['filepath'])
-        pressure_pa = arr['p (pa)']
-        
-        # Compute heuristic label
-        label, rms = compute_heuristic_label(pressure_pa, threshold=RMS_THRESHOLD_PA)
-        
-        print(f"{item['filename']:<35} | {item['h2_percent']:<6} | {rms:<18.2f} | {label:<11}")
 
-if __name__ == "__main__":
-    main()
+def level_db(amplitude_pa) -> np.ndarray:
+    """dB SPL of a tone with the given amplitude (not RMS)."""
+    return 20 * np.log10(np.maximum(amplitude_pa, 1e-9) / np.sqrt(2) / P_REF)

@@ -23,3 +23,9 @@ WINDOW_FUNCTION = "hann"  # Window function from README
 
 # --- Frequency band edges (3-20 kHz, 1 kHz steps) ---
 FREQ_EDGES = list(range(3000, 21000, 1000))  # [3000, 4000,...,20000] -> 17 bands
+
+# --- Stanford recordings ---
+# Their instability is a tone near 500 Hz, far below 3 kHz.  The same 17-band
+# shape is used with 100 Hz bands and a longer window (25.6 ms) to resolve it.
+REAL_FREQ_EDGES = list(range(100, 1900, 100))  # [100, 200,...,1800] -> 17 bands
+REAL_WIN_LEN = 1023

@@ -1,3 +1,5 @@
+> **Outdated for the real data.** This describes the first version, which labelled ten recordings by their 3-5 kHz energy. The instability is near 500 Hz, and none of those ten recordings reaches a sustained one. See `heuristic_labels.py`, `real_data.py` and `models/README.md` for the current method.
+
 # TCN Pipeline Explainer
 
 This document briefly connects the dots between the files in the `tcn` directory, explaining how raw thermoacoustic data is transformed into a trained Temporal Convolutional Network (TCN).
